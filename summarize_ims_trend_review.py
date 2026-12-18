@@ -7,8 +7,7 @@ import pandas as pd
 from data.histdata_provenance import write_json
 from data.historical_loader import find_csv
 from research_ims_trend_review import OUT, ROOT, settings
-from research_ema_fib_review import metrics
-from summarize_ema_fib_tracking import table
+from utils.research_reporting import metrics, table
 
 
 def read(path):

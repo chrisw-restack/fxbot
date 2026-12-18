@@ -2,7 +2,7 @@
 
 ## Overview
 
-A modular, event-driven Python trading bot for FX, metals, and index CFDs using MetaTrader 5. The configured strategies currently run only on an IC Markets demo account. No strategy is approved for real-money live trading.
+A modular, event-driven Python trading bot for FX, metals, and index CFDs using MetaTrader 5. The bot is configured for the IC Markets DEMO account. No strategy is approved for real-money live trading.
 
 Key design principles:
 
@@ -22,7 +22,7 @@ fxbot/
 ├── main_live.py                  # MT5 demo runner; filename retained for compatibility
 ├── backtest_engine.py            # Backtesting engine
 ├── run_backtest.py               # Run a single backtest by strategy name
-├── param_sweep.py                # Grid search over strategy parameters
+├── research_archive/            # Historical sweeps and transcripts
 ├── walk_forward.py               # Walk-forward validation (rolling train/test folds)
 ├── fetch_data_dukascopy.py       # Download historical data from Dukascopy (any TF)
 ├── fetch_data_histdata.py        # Download/convert free HistData M1 data
@@ -36,14 +36,14 @@ fxbot/
 │   └── historical/               # CSVs: <SYMBOL>_<TF>_<YYYYMMDD>-<YYYYMMDD>.csv
 │
 ├── strategies/
-│   ├── ema_fib_retracement.py    # Retired from DEMO; retained for backtesting
-│   ├── ema_fib_running.py        # Retired from DEMO; retained for backtesting
-│   ├── three_line_strike.py      # DEMO: M5 engulfing, NY session, 2 FX pairs
-│   ├── ims.py                    # DEMO: H4/M15 ICT market structure, 9 symbols
-│   ├── ims_reversal.py           # FORWARD DEMO: EURUSD-only frozen research trial
-│   ├── failed2.py                # DEMO: USTEC H4/H1/M5 reversal
-│   ├── ny_index_opening_drive.py # DEMO: USTEC NY opening drive
-│   ├── candle_confirmation.py    # DEMO: separate USDJPY and GBPUSD instances
+│   ├── ema_fib_retracement.py    # EMA and Fibonacci retracement variants
+│   ├── ema_fib_running.py        # EmaFib Running strategy
+│   ├── three_line_strike.py      # M5 engulfing strategy
+│   ├── ims.py                    # ICT market structure strategy
+│   ├── ims_reversal.py           # IMS reversal strategy
+│   ├── failed2.py                # Failed2 reversal strategy
+│   ├── ny_index_opening_drive.py # New York index opening drive
+│   ├── candle_confirmation.py    # Candle confirmation strategy
 │   ├── hourly_mean_reversion.py  # MODERATE (M5/XAUUSD): ICT power-of-3 mean-reversion
 │   ├── ebp.py                    # INCONCLUSIVE: H1/M15 EBP structure
 │   └── ...                       # Shelved strategies — see strategy_log/
@@ -154,16 +154,9 @@ python fetch_data.py
 Both output to `data/historical/<SYMBOL>_<TF>_<YYYYMMDD>-<YYYYMMDD>.csv`.
 The backtest runner auto-discovers CSVs matching the symbol and timeframe.
 
-### Option C — HistData (free independent cross-check)
+### Option C: HistData
 
-```bash
-python fetch_data_histdata.py --symbols EURUSD GBPUSD AUDUSD NZDUSD USDJPY USDCAD USDCHF XAUUSD EURAUD CADJPY GBPCAD GBPNZD AUDJPY AUDCAD --timeframes M5 M15 H1 H4 D1 --start-year 2016 --end-date 2026-03-20 --insecure
-python run_backtest.py live_suite --data-source histdata
-```
-
-HistData is downloaded as M1 ASCII ZIPs, converted from New York local market time to UTC, resampled locally, and saved under `data/historical/histdata/`.
-`--insecure` is only needed if the HistData certificate fails validation locally.
-US30 is not mapped because HistData does not provide a direct Dow/US30 symbol equivalent.
+Follow the [verified HistData workflow](README_backtest.md) to download with HTTPS receipts, verify archive clocks, and convert to UTC. Overlapping data can share a price source, so treat HistData comparisons accordingly.
 
 ### News calendar (for news filtering)
 
@@ -195,20 +188,14 @@ python run_backtest.py ema_fib_retracement --news-filter high
 
 ## Walk-Forward Validation
 
-The primary defence against overfitting. Splits data into rolling train/test windows, optimizes on each training window, then tests best params on unseen data.
+Walk-forward validation optimizes on each training window and tests the selected parameters on the following window. See the [research protocol](STRATEGY_RESEARCH.md) for date protection, costs, and how to interpret the results.
 
 ```bash
 python walk_forward.py ema_fib_retracement
 python walk_forward.py engulfing --train-years 4 --test-years 2
 ```
 
-**Interpreting OOS retention** (OOS expectancy / IS expectancy):
-- ≥ 70% → **STRONG** (parameters generalize)
-- 40–70% → **MODERATE** (some overfitting, acceptable)
-- < 40% → **WEAK/FAIL** (curve-fit, do not deploy)
-
-Walk-forward is required before demo deployment. Real-money live promotion also requires satisfactory forward-demo evidence and explicit user approval.
-
+The [research protocol](STRATEGY_RESEARCH.md#reporting-and-decisions) defines retention reporting and DEMO and LIVE approval requirements.
 
 ## News Filter
 
@@ -251,17 +238,7 @@ Subscribe to multiple timeframes via `TIMEFRAMES = ['D1', 'H1']`. The strategy r
 
 ## Demo suite
 
-This is the configured IC Markets demo suite as of 2026-09-28. `live_config.py` is the executable source of truth. EmaFib Retracement and EmaFib Running have been retired from new runs after corrected validation; their code remains available for backtesting. Evidence labels for the remaining strategies refer to their earlier reviews.
-
-| Strategy | Timeframes | Type | Symbols | Current evidence |
-|----------|------------|------|---------|------------------|
-| Engulfing | M5 | MARKET | EURUSD, AUDUSD | Proxy walk-forward STRONG; IC Markets replay negative; pause under review |
-| IMS | H4, M15 | PENDING | 8 symbols | XAUUSD excluded; see current strategy log for validation |
-| IMS Reversal | H4, M15 | PENDING | EURUSD | Frozen forward-demo research trial; not a promotion candidate yet |
-| Failed2 | D1, H4, H1, M5 | MARKET | USTEC | Startup and tracking corrected; 19-choice [parameter study](strategy_log/failed2_parameters_20260928.md) supports keeping current settings |
-| NY Index Opening Drive | D1, H1, M5 | MARKET | USTEC | STRONG on Dukascopy and HistData; positive IC Markets replay; 0.25% risk |
-| Candle Confirmation USDJPY | D1, H1, M5 | MARKET | USDJPY | MODERATE validation; IC Markets net edge near zero; pause under review |
-| Candle Confirmation GBPUSD | D1, H1, M5 | MARKET | GBPUSD | Fixed candidate positive OOS; weak IC Markets net edge; pause under review |
+[live_config.py](live_config.py) defines local DEMO membership, symbols, and risk overrides. See the [DEMO audit](strategy_log/live_demo_audit.md) for dated approvals and trading-PC confirmation.
 
 Run the demo account on the Windows VPS with `python main_live.py`.
 

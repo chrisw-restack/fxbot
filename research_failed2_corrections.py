@@ -14,7 +14,8 @@ from data.historical_loader import load_and_merge, bar_close_time
 from data.histdata_provenance import file_hash, write_json
 from research_failed2_baseline import BaselineFailed2, SOURCE, REVISION
 from research_failed2_review import ROOT, OUT as BASE, SOURCES, FOLDS, settings, paths_for
-from research_ema_fib_review import metrics, PERIODS
+from research_ema_fib_review import PERIODS
+from utils.research_reporting import metrics
 from strategies.failed2 import Failed2Strategy
 
 OUT = ROOT / 'output/failed2_corrections_20260928'

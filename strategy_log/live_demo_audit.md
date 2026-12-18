@@ -2,6 +2,10 @@
 
 This file audits the IC Markets demo account. No entry in this file authorizes real-money trading. Older dated sections may use `live` to refer to the MT5 runner or `live_config.py`; current deployment status is DEMO.
 
+## EURUSD EmaFib H4/H1 DEMO forward test, 2026-12-18
+
+User approved DEMO after the protected EURUSD test. The local configuration adds EmaFibH4Strategy under EmaFibRetracement, magic 1001, EURUSD only, 0.25% risk and locked 6R. The old D1 trend version stays retired. Normal walk-forward retention was 56.6%, stressed 30.2%. The 15 July to 20 November holdout had two losses and five cancellations, -2.05R standard and -2.17R stressed. This is exploratory DEMO monitoring. Activation on the trading PC remains unconfirmed. Changed configuration causes fresh warm-up on restart. No other strategy settings changed and no LIVE approval.
+
 ## IMS Reversal XM comparison, 2026-10-02
 
 Completed 36 local fixed-parameter EURUSD replays on audited XM, Dukascopy,

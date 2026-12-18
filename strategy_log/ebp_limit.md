@@ -124,5 +124,17 @@ The strategy's ~33-36% win rate is structurally insufficient to overcome spread 
 
 ## Next Steps
 
-- [ ] Re-evaluate if trading on indices or gold (wider ranges, same absolute spread cost) improves the R math
+- [x] Evaluate gold using the 38.2% H4 engulfing retracement and D1 EMA(10/20) filter.
+- [ ] Recover the Nasdaq proxy's missing 2013–2014 H1 training candles before revisiting the index result.
 - [ ] Consider adding a volatility expansion confirmation (e.g. only take engulfs on bars that break the last N-bar ATR) to further filter for high-quality setups
+
+### 2026-11-20 historical CFD follow-up
+
+The limit-only adaptation scaled the minimum engulfing range to 25, 50 or 75 basis points of signal close and capped the stop distance at 100 basis points. It used H4 entries, H1 fills, D1 EMA(10/20), 2R take-profit, 0.5% risk, and the study's adverse stop and funding assumptions. Five two-year OOS folds selected only from four prior training years.
+
+| Candidate | Closes | Wins | Net R | Net PF | R/trade | Equity DD | Win/Loss streak | Retention | Verdict |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| `R261120-17-XAUUSD-H4` | 336 | 35.7% | −2.64 | 0.989 | −0.008 | 17.51% | 6/11 | FAIL | Rejected |
+| `R261120-17-USA100-H4` | 425 | 32.2% | −36.30 | 0.880 | −0.085 | 23.61% | 5/9 | FAIL | Exploratory only, training data gap |
+
+USA100 is the Dukascopy Nasdaq-100 CFD proxy for USTEC. The gold candidate cleared the coverage screen. Neither replay cleared its numerical gates. [Implementation](../strategies/research_cfd_ebp.py), [five-fold report](../output/strategy_research_20261120/session_results.md), [quote audit](../output/strategy_research_20261120/coverage_full_grid/summary.json).

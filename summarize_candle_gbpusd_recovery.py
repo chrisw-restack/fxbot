@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 
 from data.histdata_provenance import file_hash, write_json
-from research_ema_fib_review import metrics
+from utils.research_reporting import metrics
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT/'output/candle_gbpusd_recovery_20260930'

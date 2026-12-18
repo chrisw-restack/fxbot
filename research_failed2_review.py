@@ -13,7 +13,8 @@ from backtest_engine import BacktestEngine
 from data.historical_loader import find_csv, load_and_merge, bar_close_time
 from data.histdata_provenance import file_hash, metadata_path, write_json
 from live_config import create_live_strategy_specs
-from research_ema_fib_review import metrics, PERIODS
+from research_ema_fib_review import PERIODS
+from utils.research_reporting import metrics
 from strategies.failed2 import Failed2Strategy
 from analyze_icmarkets_replay import MemoryJournal
 

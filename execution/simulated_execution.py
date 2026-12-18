@@ -33,12 +33,14 @@ class SimulatedExecution(BaseExecution):
     def __init__(self, initial_balance: float, spread_pips: dict[str, float] | float = 0.1,
                  breakeven_at_r: float | None = None,
                  rr_ratio: float = config.DEFAULT_RR_RATIO,
-                 commission_per_lot: dict[str, float] | float = config.BACKTEST_COMMISSION_PER_LOT):
+                 commission_per_lot: dict[str, float] | float = config.BACKTEST_COMMISSION_PER_LOT,
+                 volume_limits: dict[str, dict[str, float]] | None = None):
         self._balance = initial_balance
         self._spread_pips = spread_pips
         self._breakeven_at_r = breakeven_at_r
         self._rr_ratio = rr_ratio
         self._commission_per_lot = commission_per_lot
+        self._volume_limits = volume_limits if volume_limits is not None else {}
         self._pending: dict[int, dict] = {}   # ticket -> position (not yet filled)
         self._positions: dict[int, dict] = {} # ticket -> position (open/filled)
         self._closed_trades: list[dict] = []
@@ -132,6 +134,9 @@ class SimulatedExecution(BaseExecution):
     def loss_per_lot(self, symbol, direction, entry, sl):
         return abs(entry - sl) / config.PIP_SIZE[symbol] * self.pip_value(symbol, sl)
 
+    def volume_limits(self, symbol):
+        return self._volume_limits.get(symbol, {})
+
     def take_rejected_orders(self):
         rejected, self._rejected_orders = self._rejected_orders, []
         return rejected
@@ -188,8 +193,9 @@ class SimulatedExecution(BaseExecution):
                 self._recalc_tp(pos)
                 budget = pos.get('risk_budget')
                 if budget is not None and valid_levels(pos['direction'], fill, pos['sl']):
-                    pos['lot_size'] = floor_volume(min(pos['lot_size'], budget / self.loss_per_lot(
-                        bar.symbol, pos['direction'], fill, pos['sl'])))
+                    loss_per_lot = self.loss_per_lot(bar.symbol, pos['direction'], fill, pos['sl'])
+                    pos['lot_size'] = floor_volume(min(pos['lot_size'], budget / loss_per_lot),
+                                                   **self.volume_limits(bar.symbol))
                 if not pos['lot_size'] or not valid_levels(pos['direction'], fill, pos['sl'], pos['tp'], config.MIN_RR_RATIO):
                     self._rejected_orders.append(self._pending.pop(ticket))
                     continue

@@ -4,9 +4,9 @@ from datetime import datetime
 import json
 
 from data.histdata_provenance import file_hash, write_json
-from research_ema_fib_review import metrics
+from utils.research_reporting import metrics
 from research_ema_fib_running_corrections import OUT, PREVIOUS, ROOT, SOURCES
-from summarize_ema_fib_tracking import table
+from utils.research_reporting import table
 
 
 def read(name):

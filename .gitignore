@@ -8,3 +8,5 @@ data/news/*
 data/raw/*
 output/*
 logs/*
+node_modules/
+/EURUSD_quotes_20261218_061546.zip

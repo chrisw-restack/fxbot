@@ -15,6 +15,7 @@ from datetime import datetime
 import config
 
 from backtest_engine import BacktestEngine
+from research_candidates import FAMILIES as RESEARCH_FAMILIES
 from live_config import create_live_strategy_specs
 from strategies.breakout import BreakoutStrategy
 from strategies.mean_reversion import MeanReversionStrategy
@@ -149,6 +150,10 @@ STRATEGIES = {
     ),
 }
 
+for name, family in RESEARCH_FAMILIES.items():
+    STRATEGIES[name], _ = family.strategy(family.baseline)
+    DEFAULT_SYMBOLS_BY_STRATEGY[name] = list(family.symbols)
+
 ALL_CHOICES = list(STRATEGIES.keys()) + ['live_suite']
 
 parser = argparse.ArgumentParser(description='Run a backtest for a given strategy.')
@@ -273,7 +278,8 @@ if args.news_filter != 'off':
         news_filter = None
 
 engine = BacktestEngine(
-    initial_balance=INITIAL_BALANCE, rr_ratio=RR_RATIO,
+    initial_balance=INITIAL_BALANCE,
+    rr_ratio=RESEARCH_FAMILIES[args.strategy].rr if args.strategy in RESEARCH_FAMILIES else RR_RATIO,
     news_filter=news_filter, risk_pct_overrides=RISK_PCT_OVERRIDES,
     breakeven_at_r=args.breakeven_at_r,
     max_open_trades=config.MAX_OPEN_TRADES if args.strategy == 'live_suite' else 99,

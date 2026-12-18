@@ -4,8 +4,7 @@ import json
 
 from data.histdata_provenance import file_hash, write_json
 from research_candle_usdjpy_review import ROOT, OUT, SOURCES
-from research_ema_fib_review import metrics
-from summarize_ema_fib_tracking import table
+from utils.research_reporting import metrics, table
 
 
 def read(name):

@@ -2,7 +2,7 @@
 import json
 
 from research_failed2_corrections import OUT, BASE, ROOT, SOURCES
-from summarize_ema_fib_tracking import table
+from utils.research_reporting import table
 
 
 def read(path):

@@ -5,8 +5,7 @@ from statistics import median
 
 from data.histdata_provenance import write_json
 from research_failed2_parameters import OUT, ROOT, OPTIONS, eligible
-from research_ema_fib_review import metrics
-from summarize_ema_fib_tracking import table
+from utils.research_reporting import metrics, table
 
 
 def read(name):

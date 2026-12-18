@@ -6,17 +6,16 @@ History is kept in isolated research snapshots, using Exness's GMT+0 clock.
 import argparse
 from datetime import datetime, timezone
 import json
-import os
 from pathlib import Path
 import time
 
 import pandas as pd
 
+from data.broker_collection import MINUTES, select_completed_bars, verify_demo_terminal
 from data.histdata_provenance import file_hash, write_json
 
 SYMBOLS = ['EURUSD', 'GBPUSD', 'USDJPY', 'AUDUSD', 'NZDUSD', 'USDCAD',
            'USDCHF', 'EURAUD', 'CADJPY', 'GBPCAD', 'USTEC']
-MINUTES = {'M5': 5, 'M15': 15, 'H1': 60, 'H4': 240, 'D1': 1440}
 TERMINAL = r'C:\Program Files\MetaTrader 5 EXNESS\terminal64.exe'
 
 
@@ -25,29 +24,16 @@ def utc_date(value):
 
 
 def verify_terminal(mt5, terminal_path, expected_login, expected_server):
-    terminal, account = mt5.terminal_info(), mt5.account_info()
-    if terminal is None or account is None or not terminal.connected:
-        raise RuntimeError('Terminal/account unavailable or disconnected')
-    actual = os.path.normcase(str(Path(terminal.path).resolve()))
-    expected = os.path.normcase(str(Path(terminal_path).resolve().parent))
-    if actual != expected:
-        raise RuntimeError('Connected terminal path differs from the requested Exness installation')
-    if account.login != expected_login or account.server != expected_server:
-        raise RuntimeError('The logged-in account changed; refusing to mix account data')
-    if account.trade_mode != mt5.ACCOUNT_TRADE_MODE_DEMO:
-        raise RuntimeError('This data collector requires a DEMO account')
+    terminal, account = verify_demo_terminal(mt5, terminal_path, expected_login, expected_server)
     if 'exness' not in account.company.lower() or 'exness' not in account.server.lower():
         raise RuntimeError('The connected account is not identified as Exness')
     return terminal, account
 
 
 def completed_frame(rates, timeframe, start, end):
-    frame = pd.DataFrame(rates)
-    if frame.empty:
+    frame = select_completed_bars(rates, timeframe, start, end, utc=True)
+    if 'time' not in frame:
         return frame
-    frame['time'] = pd.to_datetime(frame['time'], unit='s', utc=True)
-    close = frame['time'] + pd.Timedelta(minutes=MINUTES[timeframe])
-    frame = frame.loc[(frame['time'] >= start) & (close <= end)].copy()
     if frame['time'].duplicated().any():
         raise RuntimeError('Duplicate source timestamps; inspect before replay')
     if not frame['time'].is_monotonic_increasing:

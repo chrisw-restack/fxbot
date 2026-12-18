@@ -6,45 +6,32 @@ is deliberately deferred until historical clock evidence has been reviewed.
 import argparse
 from datetime import datetime, timezone
 import json
-import os
 from pathlib import Path
 import time
 
 import pandas as pd
 import numpy as np
 
+from data.broker_collection import MINUTES, select_completed_bars, verify_demo_terminal
 from data.histdata_provenance import file_hash, write_json
 
 TERMINAL = r'C:\Program Files\XM Global MT5\terminal64.exe'
 SYMBOLS = {s: s+'#' for s in ('EURUSD', 'GBPUSD', 'USDJPY', 'AUDUSD',
     'NZDUSD', 'USDCAD', 'USDCHF', 'EURAUD', 'CADJPY', 'GBPCAD')}
 SYMBOLS['USTEC'] = 'US100Cash#'
-MINUTES = {'M5': 5, 'M15': 15, 'H1': 60, 'H4': 240, 'D1': 1440}
 
 
 def verify_terminal(mt5, path, login, server):
-    terminal, account = mt5.terminal_info(), mt5.account_info()
-    if terminal is None or account is None or not terminal.connected:
-        raise RuntimeError('Terminal/account unavailable or disconnected')
-    if os.path.normcase(str(Path(terminal.path).resolve())) != os.path.normcase(str(Path(path).resolve().parent)):
-        raise RuntimeError('Connected terminal differs from the requested XM installation')
-    if account.login != login or account.server != server:
-        raise RuntimeError('Account identity changed during collection')
-    if account.trade_mode != mt5.ACCOUNT_TRADE_MODE_DEMO:
-        raise RuntimeError('A demo account is required')
+    terminal, account = verify_demo_terminal(mt5, path, login, server)
     if 'xm' not in account.company.lower() or not account.server.lower().startswith('xm'):
         raise RuntimeError('The connected account is not identified as XM')
     return terminal, account
 
 
 def raw_completed_frame(rates, tf, start, end):
-    frame = pd.DataFrame(rates)
-    if frame.empty:
+    frame = select_completed_bars(rates, tf, start, end)
+    if 'time' not in frame:
         return frame
-    # The epoch is rendered as broker wall-clock, NOT asserted to be UTC.
-    frame['time'] = pd.to_datetime(frame['time'], unit='s')
-    frame = frame.loc[(frame['time'] >= start) &
-        (frame['time']+pd.Timedelta(minutes=MINUTES[tf]) <= end)].copy()
     if frame['time'].duplicated().any() or not frame['time'].is_monotonic_increasing:
         raise RuntimeError('Duplicate or unordered broker timestamps')
     cols = ['open', 'high', 'low', 'close']

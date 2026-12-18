@@ -13,7 +13,8 @@ import time
 from backtest_engine import BacktestEngine
 from data.historical_loader import load_and_merge, bar_close_time
 from data.histdata_provenance import file_hash, metadata_path, write_json
-from research_ema_fib_review import paths_for, metrics, PERIODS
+from research_ema_fib_review import paths_for, PERIODS
+from utils.research_reporting import metrics
 from research_ema_fib_running_baseline import EmaFibRunningStrategy, REVISION, SOURCE
 import config
 

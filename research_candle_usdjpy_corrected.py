@@ -17,7 +17,7 @@ from data.historical_loader import load_and_merge, bar_close_time
 from data.histdata_provenance import file_hash, metadata_path, write_json
 from research_candle_usdjpy_baseline import CandleConfirmationStrategy as FrozenCandle, SOURCE_SHA256, REVISION
 from research_candle_usdjpy_review import settings, paths_for, SOURCES
-from research_ema_fib_review import metrics
+from utils.research_reporting import metrics
 from strategies.candle_confirmation import CandleConfirmationStrategy
 
 ROOT = Path(__file__).resolve().parent

@@ -110,17 +110,18 @@ Keep sweep and walk-forward workers at one by default. To reproduce the code rev
   ---
   Part 4 — Parameter sweep and walk-forward before demo deployment
 
-  9. Run a parameter sweep to find the best params:
-  python param_sweep.py
+  9. Use the strategy preset in `walk_forward.py` for a development-only sweep.
+  Pick UTC dates already designated for development in the strategy log. The
+  end date is exclusive, and the sweep starts flat with no pre-window warm-up.
 
-  10. Validate with walk-forward (the key step — proves params generalise):
-  python walk_forward.py ema_fib_retracement
+  python walk_forward.py engulfing --symbols EURUSD --sweep 2022-01-01 2024-01-01 --sweep-output output/engulfing_development.json
+
+  10. Run chronological walk-forward validation after the development screen.
+
   python walk_forward.py engulfing --train-years 4 --test-years 2
 
-  OOS retention guide:
-    >= 70%  → STRONG (parameters generalise; suitable for demo consideration)
-    40-70%  → MODERATE (some overfitting; demo only with caution and approval)
-    < 40%   → WEAK/FAIL (curve-fit; do not deploy)
+  Follow the [research protocol](STRATEGY_RESEARCH.md) for split selection,
+  costs, reporting, and DEMO decisions.
 
   ---
   Troubleshooting

@@ -5,6 +5,7 @@ this file authorizes real-money trading.
 """
 
 import config
+from strategies.ema_fib_retracement import EmaFibH4Strategy
 from strategies.three_line_strike import ThreeLineStrikeStrategy
 from strategies.ims import ImsStrategy
 from strategies.ims_reversal import ImsReversalStrategy
@@ -25,7 +26,7 @@ CANDLE_CONFIRMATION_GBPUSD_SYMBOLS = ['GBPUSD']
 
 def create_live_strategy_specs():
     """Return strategy and symbol pairs for the current demo suite."""
-    # EmaFibRetracement retired from DEMO on 2026-09-25 after corrected broker validation.
+    # The original D1/H1 variant remains retired. H4/H1 is a DEMO forward test.
     # EmaFibRunning retired from DEMO on 2026-09-28 after corrected rolling validation.
     engulfing = ThreeLineStrikeStrategy(
         sl_mode='fractal',
@@ -138,6 +139,7 @@ def create_live_strategy_specs():
         (failed2, FAILED2_SYMBOLS),
         (ny_index_opening_drive, NY_INDEX_OPENING_DRIVE_SYMBOLS),
         (candle_confirmation_gbpusd, CANDLE_CONFIRMATION_GBPUSD_SYMBOLS),
+        (EmaFibH4Strategy(), ['EURUSD']),
     ]
 
 
@@ -145,6 +147,7 @@ def live_risk_pct_overrides() -> dict[str, float]:
     """Per-strategy risk settings; empty means all strategies use config.RISK_PCT."""
     return {
         'NYIndexOpeningDrive': 0.0025,
+        EmaFibH4Strategy.NAME: 0.0025,
     }
 
 

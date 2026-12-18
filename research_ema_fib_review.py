@@ -19,6 +19,7 @@ from backtest_engine import BacktestEngine
 from data.historical_loader import find_csv, load_and_merge, bar_close_time
 from data.histdata_provenance import file_hash, metadata_path, write_json
 from research_ema_fib_baseline import EmaFibRetracementStrategy, REVISION
+from utils.research_reporting import metrics
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / 'output/ema_fib_review_20260923'
@@ -38,24 +39,6 @@ def current_settings():
     params['blocked_hours'] = sorted(params['blocked_hours'])
     return params, symbols
 
-
-def metrics(trades):
-    trades = sorted(trades, key=lambda t: (t['close_time'], t['symbol'], t['ticket']))
-    rs = [t['net_r'] for t in trades]
-    profit, loss = sum(r for r in rs if r > 0), -sum(r for r in rs if r < 0)
-    total = peak = dd = 0.0
-    wins = losses = max_wins = max_losses = 0
-    for r in rs:
-        total += r
-        peak = max(peak, total)
-        dd = max(dd, peak-total)
-        wins = wins+1 if r > 0 else 0
-        losses = losses+1 if r < 0 else 0
-        max_wins, max_losses = max(max_wins, wins), max(max_losses, losses)
-    return dict(trades=len(rs), win_rate=100*sum(r > 0 for r in rs)/len(rs) if rs else None,
-                total_r=total, profit_factor=profit/loss if loss else None,
-                expectancy=total/len(rs) if rs else None, max_dd_r=dd,
-                max_win_streak=max_wins, max_loss_streak=max_losses)
 
 
 class ObservedEmaFib(EmaFibRetracementStrategy):

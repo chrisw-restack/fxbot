@@ -16,7 +16,7 @@ from data.historical_loader import load_and_merge,bar_close_time
 from data.histdata_provenance import file_hash,metadata_path,write_json
 from research_candle_gbpusd_review import ObservedCandle,settings,paths_for,SOURCES
 from research_candle_usdjpy_corrected import ResearchJournal
-from research_ema_fib_review import metrics
+from utils.research_reporting import metrics
 from strategies.candle_confirmation import CandleConfirmationStrategy
 from utils.warmup import warmup_days
 

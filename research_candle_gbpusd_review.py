@@ -13,7 +13,7 @@ from data.histdata_provenance import file_hash, metadata_path, write_json
 from live_config import create_live_strategy_specs
 from research_candle_usdjpy_baseline import CandleConfirmationStrategy as FrozenCandle, REVISION, SOURCE_SHA256
 from research_candle_usdjpy_corrected import TrackingOnly, ResearchJournal, comparable
-from research_ema_fib_review import metrics
+from utils.research_reporting import metrics
 from strategies.candle_confirmation import CandleConfirmationStrategy
 
 ROOT=Path(__file__).resolve().parent

@@ -6,7 +6,8 @@ import logging
 from backtest_engine import BacktestEngine
 from data.historical_loader import load_and_merge
 from data.histdata_provenance import write_json
-from research_ema_fib_review import OUT, current_settings, paths_for, ObservedEmaFib, metrics
+from research_ema_fib_review import OUT, current_settings, paths_for, ObservedEmaFib
+from utils.research_reporting import metrics
 
 
 class Trace(ObservedEmaFib):

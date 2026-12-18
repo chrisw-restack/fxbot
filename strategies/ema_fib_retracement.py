@@ -21,6 +21,7 @@ class EmaFibRetracementStrategy:
     TIMEFRAMES = ['D1', 'H1']
     ORDER_TYPE = 'PENDING'
     NAME = 'EmaFibRetracement'
+    BIAS_TIMEFRAME = 'D1'
 
     def __init__(
         self,
@@ -302,6 +303,10 @@ class EmaFibRetracementStrategy:
     # ── D1 processing ────────────────────────────────────────────────────────
 
     def _update_d1(self, symbol: str, event: BarEvent):
+        self._update_bias_ema(symbol, event)
+        self._update_daily_range(symbol, event)
+
+    def _update_bias_ema(self, symbol: str, event: BarEvent):
         self._d1_bar_count[symbol] += 1
         count = self._d1_bar_count[symbol]
 
@@ -316,7 +321,7 @@ class EmaFibRetracementStrategy:
         self._d1_ema_fast[symbol] = fast
         self._d1_ema_slow[symbol] = slow
 
-        # D1 ATR
+    def _update_daily_range(self, symbol: str, event: BarEvent):
         prev = self._d1_prev_close[symbol]
         if prev is not None:
             tr = max(event.high - event.low,
@@ -680,7 +685,7 @@ class EmaFibRetracementStrategy:
         elif d1_bias is None or h1_bias is None:
             blocker = 'EMA NOT SEEDED'
         elif d1_bias != h1_bias:
-            blocker = f'BIAS DISAGREE D1={d1_bias} H1={h1_bias}'
+            blocker = f'BIAS DISAGREE {self.BIAS_TIMEFRAME}={d1_bias} H1={h1_bias}'
         elif ema_sep < self.ema_sep_pct:
             blocker = f'EMA SEP {ema_sep:.5f} < {self.ema_sep_pct}'
         elif swing_h is None or swing_l is None:
@@ -753,3 +758,39 @@ class EmaFibRetracementStrategy:
     def notify_signal_rejected(self, symbol: str):
         """Release an unsubmitted proposal, retaining indicators and setup context."""
         self._proposals = {k: p for k, p in self._proposals.items() if p['symbol'] != symbol}
+
+
+class EmaFibH4Strategy(EmaFibRetracementStrategy):
+    """Frozen EURUSD DEMO variant. Only the trend EMAs move from D1 to H4."""
+
+    TIMEFRAMES = ['H1', 'H4', 'D1']
+    BIAS_TIMEFRAME = 'H4'
+
+    def __init__(self):
+        super().__init__(
+            ema_fast=10, ema_slow=20, fractal_n=2, fib_entry=.625,
+            fib_tp=1., use_fib_tp=False, min_swing_pips=10, ema_sep_pct=.001,
+            cooldown_bars=0, invalidate_swing_on_loss=True,
+            blocked_hours=(*range(9), *range(20, 24)),
+            min_d1_atr_pips=50, d1_atr_period=14,
+        )
+
+    def generate_signal(self, event: BarEvent) -> Signal | None:
+        symbol = event.symbol
+        self._init_symbol(symbol)
+        if event.timeframe == 'H4':
+            self._update_bias_ema(symbol, event)
+        elif event.timeframe == 'D1':
+            self._update_daily_range(symbol, event)
+        elif event.timeframe == 'H1':
+            signal = self._process_h1(symbol, event)
+            if signal is None or signal.direction == 'CANCEL':
+                return signal
+            high = self._swing_high_bar[symbol]
+            low = self._swing_low_bar[symbol]
+            if not (high > low if signal.direction == 'BUY' else low > high):
+                self.notify_proposal_rejected(signal)
+                return None
+            signal.take_profit = signal.entry_price + 6 * (signal.entry_price - signal.stop_loss)
+            return signal
+        return None

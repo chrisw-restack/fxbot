@@ -16,7 +16,7 @@ from research_ims_trend_baseline import ImsStrategy, REVISION, SOURCE_SHA256
 from backtest_engine import BacktestEngine
 from data.historical_loader import find_csv, load_and_merge
 from data.histdata_provenance import file_hash, metadata_path, write_json
-from research_ema_fib_review import metrics
+from utils.research_reporting import metrics
 from analyze_icmarkets_replay import MemoryJournal
 
 ROOT = Path(__file__).resolve().parent

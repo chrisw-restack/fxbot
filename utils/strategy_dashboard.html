@@ -1,0 +1,165 @@
+﻿<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Strategy research | FX bot</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f8;color:#192f40;font:14px/1.45 system-ui,sans-serif}
+main{max-width:1920px;margin:auto;padding:24px 3vw}header,nav,.tools,.line{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header,.line{justify-content:space-between}h1{font-size:29px;letter-spacing:-1px;margin:3px 0}small,.muted,#help{color:#53697b}
+small{display:block;font-size:12px;font-weight:400}button,input,select{font:inherit;border:1px solid #d3dce4;color:inherit;background:white;border-radius:7px;padding:8px 11px;cursor:pointer}
+button:hover,select:hover{border-color:#007668}input{cursor:text;min-width:0}#search{flex:1;min-width:190px}#minimum{width:105px}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(106px,1fr));gap:9px;margin:19px 0}
+#cards button{text-align:left;border-top:3px solid var(--accent,#25445c);font-size:13px}#cards strong{display:block;font-size:24px}
+#cards [aria-pressed=true]{box-shadow:0 0 0 2px #244358}nav{border-bottom:1px solid #cdd8df;margin-bottom:14px}
+nav button,th button,.link{background:none;border:0;border-radius:0;padding:9px 5px;font-weight:600}
+nav [aria-pressed=true]{color:#00695d;border-bottom:3px solid}nav{gap:23px}
+.tools{gap:7px}#help{margin:10px 0;font-size:13px}.line{margin:12px 0}
+.frame{max-height:66vh;overflow:auto;border:1px solid #d9e0e6;border-radius:9px;background:white}
+table{border-spacing:0;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:10px 9px;vertical-align:top;text-align:left;border-bottom:1px solid #e5ebef;background:white}
+th{padding:0 6px;background:#e9eff3;position:sticky;top:0;z-index:2;white-space:nowrap}
+td:first-child,th:first-child{position:sticky;left:0;min-width:175px;max-width:220px;box-shadow:1px 0 #dde5ea;z-index:1}
+th:first-child{z-index:3}tbody tr:hover td{background:#f2f9f8}.num{text-align:right;white-space:nowrap}
+.pos{color:#006959}.neg{color:#ad352e}.badge{display:inline-block;white-space:nowrap;background:var(--bg);color:var(--accent);padding:3px 8px;border-radius:5px;font-size:12px;font-weight:650}
+.s0{--accent:#07674d;--bg:#dff5ed}.s1{--accent:#24519b;--bg:#e2efff}.s2{--accent:#805b00;--bg:#fff5c7}.s3{--accent:#97440d;--bg:#fff0de}
+.s4,.s6{--accent:#526273;--bg:#edf0f5}.s5{--accent:#a33535;--bg:#fbe8ea}
+a,.link{color:#006b65;text-decoration:underline;text-underline-offset:3px}.link{text-align:left;padding:0}
+.note{min-width:245px;max-width:480px}.evidence{min-width:133px}.variant{min-width:190px;max-width:340px;overflow-wrap:anywhere}
+.symbols{min-width:90px;max-width:165px}.period{min-width:104px}td small{margin-top:4px;overflow-wrap:anywhere}
+dialog{padding:22px;width:min(950px,95vw);border:0;border-radius:12px;color:inherit}dialog::backdrop{background:#152b3b80}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:65vh;overflow:auto;font:14px/1.6 system-ui}
+#count{font-weight:600}#pager{display:flex;align-items:center;gap:10px}button:disabled{opacity:.4;cursor:default}
+@media(max-width:650px){main{padding:12px}td:first-child,th:first-child{min-width:130px;max-width:135px}nav{gap:6px}nav button{font-size:13px}h1{font-size:24px}#cards{grid-template-columns:repeat(4,1fr)}#cards button{padding:5px;font-size:11px}select{max-width:100%}}
+</style>
+<main>
+<header><div><small>FX BOT &nbsp; / &nbsp; RESEARCH</small><h1>Strategy research</h1></div><div id="date"></div></header>
+<div id="cards"></div>
+<nav><button>Overview</button><button>Detailed results</button><button>Research history</button></nav>
+<div class="tools">
+<input id="search" type="search" aria-label="Search" placeholder="Search names, presets, notes or IDs">
+<select id="status" aria-label="Family status"></select><select id="category" aria-label="Category"></select>
+<select id="symbols" aria-label="Symbol"></select><select id="timeframe" aria-label="Timeframe"></select>
+<select id="evidence" aria-label="Evidence"></select>
+<input id="minimum" type="number" step="any" aria-label="Minimum total R" placeholder="Min net R">
+<button id="reset">Reset</button></div>
+<div class="line"><span id="count" aria-live="polite"></span><label id="wideLabel"><input type="checkbox" id="wide"> Show all metrics</label><label id="archiveLabel" hidden><input type="checkbox" id="archive"> Include original log tables, including superseded tests</label>
+<div id="pager"><button id="prev">Previous</button><span id="page"></span><button id="next">Next</button></div></div>
+<div class="frame"><table><thead></thead><tbody></tbody></table></div>
+<p id="help"></p>
+<small id="foot"></small>
+<dialog><div class="line"><strong id="heading"></strong><button id="close">Close</button></div><pre></pre><a id="original">Open original log</a></dialog>
+</main>
+<script id="data" type="application/json"><!--CATALOGUE--></script>
+<script>
+'use strict';
+const $=s=>document.querySelector(s), D=JSON.parse($('#data').textContent), items=D.strategies;
+const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const link=(path,label)=>D.missing.includes(path)?'<small>Local file missing</small>':'<a target="_blank" rel="noopener" href="../'+esc(path)+'">'+esc(label)+'</a>';
+const byId=new Map(items.map(i=>[i.id,i]));
+function merged(i,r){
+ const {results,...base}=i;
+ return {...base,...r,annual:r.years&&r.total_r!=null?r.total_r/r.years:null};
+}
+const overview=items.map(i=>merged(i,i.results[0])), detail=items.flatMap(i=>i.results.map(r=>merged(i,r)));
+const archived=D.archive.map(r=>merged(byId.get(r.owner),r));
+const historyRows=D.history.map((h,index)=>({...h,index}));
+let tab=0,page=0,sort='',dir=1,focusId='';
+const size=75;
+const titles={name:'Strategy',status:'Family status',category:'Category',symbols:'Symbols',timeframe:'TF',period:'Test period',evidence:'Evidence',total_r:'Total R',annual:'R/year',trades:'Trades',win_rate:'Win %',profit_factor:'PF',expectancy:'R/trade',max_dd_r:'DD (R)',max_win_streak:'Win streak',max_loss_streak:'Loss streak',retention_pct:'WF %',note:'Decision',variant:'Variant / ID',outcome:'Run verdict',section:'Section',body:'Original entry'};
+const numbers=['total_r','annual','trades','win_rate','profit_factor','expectancy','max_dd_r','max_win_streak','max_loss_streak','retention_pct'];
+const tabs=[...document.querySelectorAll('nav button')];
+const filters=['status','category','symbols','timeframe','evidence'];
+function tokens(r,k){
+ const value=r[k]||'';
+ if(k==='symbols')return value.match(/\b[A-Z][A-Z0-9]{2,9}\b/g)||[];
+ if(k==='timeframe')return value.match(/\b(?:M|H|D|W)\d+\b/g)||[];
+ return [value];
+}
+for(const k of filters){
+ const choices=k==='status'?D.statuses:[...new Set([...detail,...archived].flatMap(r=>tokens(r,k)).filter(Boolean))].sort();
+ const select=$('#'+k);
+ select.add(new Option('All '+({status:'statuses',category:'categories',symbols:'symbols',timeframe:'timeframes',evidence:'evidence'}[k]),''));
+ choices.forEach(v=>select.add(new Option(v,v)));
+}
+$('#date').textContent='Catalogue reviewed '+D.as_of;
+$('#cards').innerHTML=['All ideas',...D.statuses].map((s,j)=>'<button class="s'+(j-1)+'"><strong>'+items.filter(i=>!j||i.status===s).length+'</strong>'+s+'</button>').join('');
+const cards=[...document.querySelectorAll('#cards button')];
+cards.forEach((b,j)=>b.onclick=()=>{reset();$('#status').value=D.statuses[j-1]||'';change(0)});
+function cell(r,k){
+ const v=r[k], blank='<span class="muted">—</span>';
+ if(k==='name'){
+  if(tab===2)return link(r.source,r.name);
+  return '<b>'+link(r.log,v)+'</b><small>'+esc(r.category)+'</small>'+(tab===0?
+   '<button class="link" data-focus="'+esc(r.id)+'">'+byId.get(r.id).results.length+' reviewed</button>':
+   (r.index!=null?'<button class="link" data-read="'+r.index+'">Read section</button>':link(r.source,'Evidence')+(r.report?' · '+link(r.report,'Report'):'')));
+ }
+ if(k==='status')return '<span class="badge s'+D.statuses.indexOf(v)+'">'+esc(v)+'</span>';
+ if(k==='body')return '<button class="link" data-read="'+r.index+'">Read entry</button> '+esc(v.slice(0,210))+(v.length>210?'…':'');
+ if(k==='variant')return esc(v||'Reference')+(r.section?'<small>'+esc(r.section)+'</small>':'');
+ if(v==null||v==='')return blank;
+ if(numbers.includes(k)){
+  const signed=['total_r','annual','expectancy'].includes(k);
+  const digits=['trades','max_win_streak','max_loss_streak'].includes(k)?0:['expectancy','profit_factor'].includes(k)?3:2;
+  return '<span class="'+(signed?(v>0?'pos':v<0?'neg':''):'')+'">'+(signed&&v>0?'+':'')+v.toFixed(digits)+'</span>';
+ }
+ return esc(v);
+}
+function paint(){
+ tabs.forEach((b,j)=>b.setAttribute('aria-pressed',j===tab));
+ cards.forEach((b,j)=>b.setAttribute('aria-pressed',tab!==2&&$('#status').value===(D.statuses[j-1]||'')));
+ for(const k of [...filters,'minimum'])$('#'+k).hidden=tab===2;
+ $('#archiveLabel').hidden=tab!==1;
+ $('#wideLabel').hidden=tab!==0;
+ const archive=tab===1&&$('#archive').checked;
+ const query=$('#search').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+ const min=$('#minimum').value;
+ let rows=(tab===2?historyRows:tab===0?overview:archive?detail.concat(archived):detail).filter(r=>{
+  if(tab!==2){
+   if(focusId&&focusId!==r.id)return false;
+   if(min!==''&&(r.total_r==null||r.total_r<Number(min)))return false;
+   if(filters.some(k=>$('#'+k).value&&!tokens(r,k).includes($('#'+k).value)))return false;
+  }
+  if(!query.length)return true;
+  const text=Object.values(r).join(' ').toLowerCase();
+  return query.every(q=>text.includes(q));
+ });
+ if(sort)rows.sort((a,b)=>{
+   const x=a[sort],y=b[sort],empty=v=>v==null||v==='';
+   if(empty(x)||empty(y))return Number(empty(x))-Number(empty(y));
+   return dir*(typeof x==='number'?x-y:String(x).localeCompare(String(y),undefined,{numeric:true}));
+ });
+ const cols=tab===2?['name','section','body']:tab===0&&!$('#wide').checked?
+ ['name','status','symbols','timeframe','evidence','trades','total_r','profit_factor','max_dd_r','retention_pct','note']:
+ ['name','status',...(tab?['variant','outcome']:[]),'symbols','timeframe','evidence',...numbers,'period',...(tab?[]:['note'])];
+ $('thead').innerHTML='<tr>'+cols.map(k=>'<th aria-sort="'+(sort===k?(dir>0?'ascending':'descending'):'none')+'"><button data-key="'+k+'">'+(tab===2&&k==='name'?'Log':titles[k])+(sort===k?(dir>0?' ↑':' ↓'):'')+'</button></th>').join('')+'</tr>';
+ $('tbody').innerHTML=rows.slice(page*size,(page+1)*size).map(r=>'<tr>'+cols.map(k=>'<td class="'+(numbers.includes(k)?'num '+k:k==='body'?'note':k)+'">'+cell(r,k)+'</td>').join('')+'</tr>').join('')||'<tr><td colspan="20">No matches. Clear the filters to see all records.</td></tr>';
+ $('#count').textContent=(focusId?byId.get(focusId).name+' · ':'')+rows.length+((rows.length===1)?[' idea',' result',' log section']:[' ideas',' results',' log sections'])[tab];
+ $('#prev').disabled=!page;$('#next').disabled=(page+1)*size>=rows.length;
+ $('#page').textContent=(page+1)+' / '+Math.max(1,Math.ceil(rows.length/size));
+ $('#pager').style.display=rows.length>size?'flex':'none';
+ $('.frame').scrollTop=0;
+ $('#help').textContent=[
+ 'One reference result per idea. Filters apply to the displayed test. Select the reviewed count for other variants. Show all metrics for periods, win rates, expectancy and streaks.',
+ 'Family status describes the strategy today. Run verdict describes the original test. Archive rows may repeat reviewed results or include obsolete settings. Read the section for scope and costs.',
+ 'Search the complete log text, including older decisions, rejected settings and research IDs. Current configuration takes precedence over older entries.'
+ ][tab];
+ $('#foot').textContent='DEMO means configured locally on the demo account. Activation and actual fills require separate confirmation. R/year uses documented test years only. DD is in R. A dash means unavailable. '+(D.missing.length?D.missing.length+' local evidence files unavailable.':'');
+}
+function refresh(){page=0;paint()}
+function reset(){for(const k of [...filters,'minimum','search'])$('#'+k).value='';focusId='';sort='';$('#archive').checked=false}
+function change(j){if(tab===2||j===2)reset();tab=j;sort='';focusId='';$('.frame').scrollLeft=0;refresh()}
+tabs.forEach((b,j)=>b.onclick=()=>change(j));
+$('#reset').onclick=()=>{reset();refresh()};
+for(const k of [...filters,'minimum','search','archive','wide'])$('#'+k).oninput=refresh;
+$('#prev').onclick=()=>{page--;paint()};$('#next').onclick=()=>{page++;paint()};
+$('table').onclick=e=>{
+ const {key,focus,read}=e.target.dataset;
+ if(key){dir=sort===key?-dir:numbers.includes(key)?-1:1;sort=key;refresh()}
+ if(focus){reset();tab=1;focusId=focus;$('#archive').checked=archived.some(r=>r.id===focus);$('.frame').scrollLeft=0;refresh()}
+ if(read!=null){
+  const h=D.history[read];$('#heading').textContent=h.name+' / '+h.section;
+  $('pre').textContent=h.body;$('#original').href='../'+h.source;$('dialog').showModal();$('pre').scrollTop=0;
+ }
+};
+$('#close').onclick=()=>$('dialog').close();
+paint();
+</script></html>

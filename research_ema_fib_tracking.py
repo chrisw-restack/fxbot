@@ -17,7 +17,8 @@ from backtest_engine import BacktestEngine
 from data.historical_loader import load_and_merge, bar_close_time, find_csv
 from data.histdata_provenance import file_hash, metadata_path, write_json
 from research_ema_fib_baseline import EmaFibRetracementStrategy as Baseline, SOURCE, REVISION
-from research_ema_fib_review import current_settings, paths_for, metrics, PERIODS
+from research_ema_fib_review import current_settings, paths_for, PERIODS
+from utils.research_reporting import metrics
 from strategies.ema_fib_retracement import EmaFibRetracementStrategy
 import config
 

@@ -8,9 +8,10 @@ import pandas as pd
 
 from data.historical_loader import load_and_merge
 from data.histdata_provenance import file_hash, write_json
-from research_ema_fib_review import current_settings, paths_for, metrics, PERIODS
+from research_ema_fib_review import current_settings, paths_for, PERIODS
+from utils.research_reporting import metrics
 import research_ema_fib_tracking as study
-from summarize_ema_fib_tracking import table
+from utils.research_reporting import table
 
 
 ROOT = Path(__file__).resolve().parent

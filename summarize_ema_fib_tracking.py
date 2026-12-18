@@ -4,21 +4,14 @@ from pathlib import Path
 import json
 
 from data.histdata_provenance import write_json
-from research_ema_fib_review import metrics
+from utils.research_reporting import metrics
 from research_ema_fib_tracking import OUT, PREVIOUS, ROOT
+from utils.research_reporting import table
 
 
 def read(name):
     return json.loads((OUT/name).read_text())
 
-
-def table(rows):
-    lines = ['| Case | Trades | Win % | Net R | PF | R/trade | Max DD R | Win/loss streak |',
-             '|---|---:|---:|---:|---:|---:|---:|---:|']
-    for label,m in rows:
-        f = lambda value,n=2: 'n/a' if value is None else f'{value:.{n}f}'
-        lines.append(f"| {label} | {m['trades']} | {f(m['win_rate'])} | {m['total_r']:+.2f} | {f(m['profit_factor'])} | {f(m['expectancy'],3)} | {m['max_dd_r']:.2f} | {m['max_win_streak']} / {m['max_loss_streak']} |")
-    return '\n'.join(lines)
 
 
 def trades(source, label):

@@ -14,7 +14,7 @@ import config
 from backtest_engine import BacktestEngine
 from data.historical_loader import load_and_merge
 from data.histdata_provenance import file_hash, write_json
-from research_ema_fib_review import metrics
+from utils.research_reporting import metrics
 from research_ims_trend_baseline import ImsStrategy as BaselineIms, SOURCE_SHA256, REVISION
 from research_ims_trend_review import ROOT, OUT as OLD, START, END, paths_for, settings
 from strategies.ims import ImsStrategy

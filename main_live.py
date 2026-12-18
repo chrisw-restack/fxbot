@@ -379,7 +379,8 @@ def main():
                         for strat in strategies:
                             if hasattr(strat, 'get_status'):
                                 status = strat.get_status(symbol)
-                                parts = [f"D1={status.get('d1_bias')} H1={status.get('h1_bias')}",
+                                bias_tf = getattr(strat, 'BIAS_TIMEFRAME', 'D1')
+                                parts = [f"{bias_tf}={status.get('d1_bias')} H1={status.get('h1_bias')}",
                                          f"ATR={status.get('atr_pips')}p",
                                          f"EMA_sep={status.get('ema_sep')}"]
                                 if 'swing' in status:

@@ -7,44 +7,32 @@ sequential; completed pairs can be resumed with hash verification.
 import argparse
 from datetime import datetime, timezone
 import json
-import os
 from pathlib import Path
 import time
 
 import numpy as np
 import pandas as pd
 
+from data.broker_collection import MINUTES, select_completed_bars, verify_demo_terminal
 from data.histdata_provenance import file_hash, write_json
 
 TERMINAL = r'C:\Program Files\IFX Brokers MetaTrader 5\terminal64.exe'
 SYMBOLS = {s: s + '.ifx' for s in ('EURUSD', 'GBPUSD', 'USDJPY', 'AUDUSD',
     'NZDUSD', 'USDCAD', 'USDCHF', 'EURAUD', 'CADJPY', 'GBPCAD')}
 SYMBOLS['USTEC'] = 'T100.ifx_m'
-MINUTES = {'M5': 5, 'M15': 15, 'H1': 60, 'H4': 240, 'D1': 1440}
 
 
 def verify_terminal(mt5, path, login, server):
-    terminal, account = mt5.terminal_info(), mt5.account_info()
-    if terminal is None or account is None or not terminal.connected:
-        raise RuntimeError('IFX terminal/account unavailable or disconnected')
-    if os.path.normcase(str(Path(terminal.path).resolve())) != os.path.normcase(str(Path(path).resolve().parent)):
-        raise RuntimeError('Connected terminal differs from requested IFX installation')
-    if account.login != login or account.server != server:
-        raise RuntimeError('Account identity changed during collection')
-    if account.trade_mode != mt5.ACCOUNT_TRADE_MODE_DEMO:
-        raise RuntimeError('This collector requires a demo account')
+    terminal, account = verify_demo_terminal(mt5, path, login, server)
     if 'ifx' not in account.company.lower() or 'ifx' not in account.server.lower():
         raise RuntimeError('Account is not identified as IFX')
     return terminal, account
 
 
 def completed_frame(rates, tf, start, end):
-    frame = pd.DataFrame(rates)
-    if frame.empty:
+    frame = select_completed_bars(rates, tf, start, end)
+    if 'time' not in frame:
         return frame
-    frame['time'] = pd.to_datetime(frame['time'], unit='s')
-    frame = frame.loc[(frame['time'] >= start) &
-        (frame['time'] + pd.Timedelta(minutes=MINUTES[tf]) <= end)].copy()
     if frame['time'].duplicated().any() or not frame['time'].is_monotonic_increasing:
         raise RuntimeError('Duplicate or unordered source timestamps')
     cols = ['open', 'high', 'low', 'close']

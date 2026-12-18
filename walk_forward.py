@@ -14,7 +14,9 @@ Usage:
 import argparse
 import inspect
 import logging
+import math
 import itertools
+import json
 import io
 import contextlib
 import multiprocessing
@@ -22,8 +24,10 @@ import os
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime
+from pathlib import Path
 
 import config
+from research_candidates import FAMILIES as RESEARCH_FAMILIES
 from backtest_engine import BacktestEngine
 from data.historical_loader import find_csv, load_and_merge, filter_bars
 from strategies.ema_fib_retracement import EmaFibRetracementStrategy
@@ -1420,6 +1424,8 @@ STRATEGY_CONFIGS = {
 # ── Parallel IS optimisation worker ──────────────────────────────────────────
 # Module-level so ProcessPoolExecutor can pickle it.
 
+STRATEGY_CONFIGS.update({name: family.walk_forward_config() for name, family in RESEARCH_FAMILIES.items()})
+
 _WF_BARS = None  # set once per worker process via initializer
 
 
@@ -1674,7 +1680,23 @@ def main():
         '--symbols', nargs='+', default=None,
         help='Optional symbol override, for example --symbols EURUSD GBPUSD.',
     )
+    parser.add_argument(
+        '--sweep', nargs=2, metavar=('START', 'END'),
+        help='Run one development sweep on explicit UTC bounds (YYYY-MM-DD, end exclusive).',
+    )
+    parser.add_argument('--sweep-output', type=Path, help='Write all sweep results as JSON.')
     args = parser.parse_args()
+    sweep_bounds = None
+    if args.sweep:
+        try:
+            start, end = (datetime.strptime(date, '%Y-%m-%d') for date in args.sweep)
+        except ValueError as exc:
+            parser.error(str(exc))
+        if start >= end:
+            parser.error('--sweep START must precede END')
+        sweep_bounds = (start, end)
+    elif args.sweep_output:
+        parser.error('--sweep-output requires --sweep')
 
     cfg = STRATEGY_CONFIGS[args.strategy]
     strategy_class = cfg['class']
@@ -1699,6 +1721,8 @@ def main():
                 for p in paths:
                     print(f"  Found: {p}")
             else:
+                if sweep_bounds:
+                    parser.error(f"Missing sweep data for {sym} {tf}")
                 print(f"  WARNING: Missing {sym} {tf}")
 
     if not csv_paths:
@@ -1706,6 +1730,47 @@ def main():
         sys.exit(1)
 
     print("\nLoading bar data...")
+    if sweep_bounds:
+        start, end = sweep_bounds
+        bars = load_and_merge(csv_paths, start=start, end=end)
+        from data.historical_loader import bar_close_time
+
+        covered = {(bar.symbol, bar.timeframe) for bar in bars
+                   if bar.timestamp < end and bar_close_time(bar) <= end}
+        missing = [(symbol, tf) for symbol in symbols for tf in timeframes
+                   if (symbol, tf) not in covered]
+        if missing:
+            parser.error(f"No completed sweep bars in the selected window for {missing}")
+
+        best_params, best_metrics, results = optimize(
+            bars, start, end, strategy_class, param_grid, fixed_params, symbols,
+            args.metric, min_trades=min_trades, n_workers=args.workers,
+        )
+        if args.sweep_output:
+            args.sweep_output.parent.mkdir(parents=True, exist_ok=True)
+            def report_metrics(row):
+                return {
+                    key: str(value) if isinstance(value, float) and not math.isfinite(value) else value
+                    for key, value in row.items()
+                }
+
+            with args.sweep_output.open('x', encoding='utf-8') as output:
+                json.dump(dict(
+                    strategy=args.strategy, symbols=symbols, timeframes=timeframes,
+                    data_source=args.data_source, inputs=[str(path) for path in csv_paths],
+                    start=start.isoformat(), end=end.isoformat(), initial_state='flat',
+                    metric=args.metric, min_trades=min_trades, workers=args.workers,
+                    fixed_params=fixed_params, best_params=best_params,
+                    best_metrics=report_metrics(best_metrics) if best_metrics is not None else None,
+                    results=[report_metrics(row) for row in results],
+                ), output, indent=2, default=str, allow_nan=False)
+                output.write('\n')
+        print(f"Completed {len(results)} development combinations.")
+        print(f"Best parameters: {best_params or 'none qualified'}")
+        if best_metrics is not None:
+            print(f"Metrics: {best_metrics}")
+        return
+
     all_bars = load_and_merge(csv_paths)
     data_start = all_bars[0].timestamp
     data_end = all_bars[-1].timestamp

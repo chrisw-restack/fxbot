@@ -198,7 +198,7 @@ def trade_details():
                         group=breakdown.setdefault(feature+'_'+str(value).lower(),[])
                         group.append(t)
                 assert len(trades)+sum(r['rejected'].values())+len(r['final_exposure'])==len(contexts)
-            from research_ema_fib_review import metrics
+            from utils.research_reporting import metrics
             details[name]=dict(groups={k:metrics(v) for k,v in breakdown.items()},
                 overnight_trades=sum(pd.Timestamp(t['open_time']).date()!=pd.Timestamp(t['close_time']).date() for t in trades),
                 mean_duration_hours=sum(t['duration_hours'] for t in trades)/len(trades) if trades else None,

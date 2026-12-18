@@ -82,40 +82,43 @@ def refresh_archives():
         print(f'[{index}/{len(files)}] Verified {old.name}; identical={record["identical_to_old"]}', flush=True)
 
 
-def reference_for(symbol):
+def reference_for(symbol, reference_dir=ROOT / 'data/historical'):
     project = next((p for p, source in HISTDATA_SYMBOLS.items() if source == symbol), symbol)
     # Early broker-export transition weeks disagree with direct UTC references.
     # Use the explicitly UTC Dukascopy export for the source-clock decision and
     # retain broker disagreements as a separate audit finding, not a time shift.
-    matches = sorted((ROOT / 'data/historical').glob(f'{project}_M5_*.csv'))
+    matches = sorted(reference_dir.glob(f'{project}_M5_*.csv'))
     if len(matches) != 1:
         raise ValueError(f'Need one unambiguous UTC M5 reference for {project}: {matches}')
     path, provider = matches[0], 'Dukascopy UTC export; feed independence not assumed'
     df = pd.read_csv(path, usecols=['time', 'close'], parse_dates=['time'])
     if df.time.duplicated().any() or not df.time.is_monotonic_increasing:
         raise ValueError(f'Invalid reference timestamps: {path}')
-    return df, dict(path=str(path.relative_to(ROOT)), sha256=sha256(path), provider=provider,
+    label = path.relative_to(ROOT) if path.is_relative_to(ROOT) else path
+    return df, dict(path=str(label), sha256=sha256(path), provider=provider,
                     time_basis='utc')
 
 
-def verify_clocks(raw_dir=OLD_RAW, resume=False, quarantine_conflicts=False):
+def verify_clocks(raw_dir=OLD_RAW, resume=False, quarantine_conflicts=False,
+                  reference_dir=ROOT / 'data/historical', audit_output=OUT):
     records, failures = {}, []
     prior = {}
-    if resume and (OUT / 'clock_audit.json').exists():
-        prior = json.loads((OUT / 'clock_audit.json').read_text(encoding='utf-8'))['archives']
+    report_path = audit_output / 'clock_audit.json'
+    if resume and report_path.exists():
+        prior = json.loads(report_path.read_text(encoding='utf-8'))['archives']
     reference_symbol = None
     files = sorted(raw_dir.glob('DAT_ASCII_*_M1_*.zip'))
     for index, path in enumerate(files, 1):
         symbol = path.stem.split('_')[2]
         if symbol != reference_symbol:
-            reference, reference_info = reference_for(symbol)
+            reference, reference_info = reference_for(symbol, reference_dir)
             reference_symbol = symbol
         digest = sha256(path)
         try:
             cached = prior.get(digest)
             if (cached and cached['clock_verification'].get('reference') == reference_info
                     and all('eu_shift' in w for w in cached['clock_verification']['windows'])):
-                records[digest] = dict(cached, path=str(path.relative_to(ROOT)))
+                records[digest] = dict(cached, path=str(path.relative_to(ROOT) if path.is_relative_to(ROOT) else path))
                 proof = cached['clock_verification']
             else:
                 raw = read_raw_archive(path, quarantine_conflicts=quarantine_conflicts)
@@ -123,7 +126,7 @@ def verify_clocks(raw_dir=OLD_RAW, resume=False, quarantine_conflicts=False):
                 proof = infer_clock(raw, reference.loc[bounds])
                 proof['reference'] = reference_info
                 proof['raw_cleanup'] = raw.attrs.get('raw_cleanup', {})
-                records[digest] = dict(path=str(path.relative_to(ROOT)), sha256=digest,
+                records[digest] = dict(path=str(path.relative_to(ROOT) if path.is_relative_to(ROOT) else path), sha256=digest,
                                        clock_verification=proof, rows=len(raw),
                                        first_local=str(raw.time.iloc[0]), last_local=str(raw.time.iloc[-1]))
             receipt_path = Path(str(path) + '.meta.json')
@@ -137,7 +140,7 @@ def verify_clocks(raw_dir=OLD_RAW, resume=False, quarantine_conflicts=False):
             failure = dict(path=str(path), error=str(error))
             failures.append(failure)
             print(f'[{index}/{len(files)}] FAILED: {failure}', flush=True)
-        write_json(OUT / 'clock_audit.json', dict(archives=records, failures=failures))
+        write_json(report_path, dict(archives=records, failures=failures))
     if failures:
         raise RuntimeError(f'{len(failures)} source-clock checks failed; no unverified conversion is permitted')
 
@@ -292,6 +295,10 @@ if __name__ == '__main__':
     parser.add_argument('--download', action='store_true')
     parser.add_argument('--verify-clocks', action='store_true')
     parser.add_argument('--raw-dir', type=Path, default=OLD_RAW)
+    parser.add_argument('--reference-dir', type=Path, default=ROOT / 'data/historical',
+                        help='Directory with one UTC M5 reference per archive symbol.')
+    parser.add_argument('--audit-output', type=Path, default=OUT,
+                        help='Directory for the clock audit report.')
     parser.add_argument('--resume', action='store_true')
     parser.add_argument('--quarantine-conflicts', action='store_true',
         help='Record and exclude every conflicting minute and its containing resampled candles.')
@@ -301,7 +308,8 @@ if __name__ == '__main__':
     if args.download:
         refresh_archives()
     if args.verify_clocks:
-        verify_clocks(args.raw_dir.resolve(), args.resume, args.quarantine_conflicts)
+        verify_clocks(args.raw_dir.resolve(), args.resume, args.quarantine_conflicts,
+                      args.reference_dir.resolve(), args.audit_output.resolve())
     if args.rebuild:
         rebuild_existing()
     elif args.publish_staged:

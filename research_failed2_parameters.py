@@ -13,7 +13,7 @@ from data.historical_loader import load_and_merge
 from data.histdata_provenance import file_hash, metadata_path, write_json
 from research_failed2_corrections import replay, OUT as CORRECTED
 from research_failed2_review import ROOT, SOURCES, FOLDS, settings, paths_for
-from research_ema_fib_review import metrics
+from utils.research_reporting import metrics
 
 OUT = ROOT / 'output/failed2_parameters_20260928'
 CUTOFF = datetime(2026, 7, 15)

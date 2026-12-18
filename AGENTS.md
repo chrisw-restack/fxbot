@@ -74,6 +74,9 @@ Before changing demo membership, parameters, symbols, or risk, check all four so
 
 ## Validation Standards
 
+- For every research decision, update the dated log and [research catalogue](strategy_log/research_catalogue.json) together, then run `python generate_dashboard.py`. Follow the catalogue instructions in [STRATEGY_RESEARCH.md](STRATEGY_RESEARCH.md). Use the catalogue to find past work and check the original evidence before reusing it.
+
+- Follow [the strategy research protocol](STRATEGY_RESEARCH.md) for optimisation, validation, reassessment and promotion reviews. Resume from the relevant strategy log. Record which checks apply, deviations and the next decision. A narrow task does not authorize a full review or deployment.
 - Walk-forward validation is the primary defence against curve-fitting.
 - Default interpretation: `>=70%` OOS retention is STRONG, `40-70%` is MODERATE, `<40%` is WEAK/FAIL.
 - Any new demo candidate or material parameter change should pass walk-forward before demo promotion.
@@ -103,6 +106,13 @@ Before changing demo membership, parameters, symbols, or risk, check all four so
 - Consult before broad architecture changes, live deployment changes, or destructive cleanup.
 - Keep risk defaults conservative: `RISK_PCT = 0.005` unless a per-strategy override is deliberately chosen.
 - The user is comfortable with Python but is not a professional developer; explain quant ideas with concrete examples when needed.
+
+## Reusing tools and keeping research files tidy
+
+- Before writing a script, look for an existing CLI, preset, engine or helper that can do the job. Start with `run_backtest.py`, `walk_forward.py`, the provider data tools and `utils/research_reporting.py`. Prefer a focused option or preset when a recurring workflow needs one.
+- Use an inline command for a small one-time check. If a disposable script or fixture needs a file, put it in `output/adhoc/<date>-<task>/` with its temporary outputs. This directory is Git-ignored. Keep scratch work out of the repo root and production imports.
+- Keep the code or preset behind a recorded research decision in version control. Record its command, revision, data provenance and output location in the strategy log. Preserve unique evidence and its sidecars in the study's artifact location. A scratch directory is for material that can be discarded.
+- Before retiring a tool, check Python imports, tests, docs and known operational callers. Preserve the old command or a reproducible recipe when a current workflow or historical decision depends on it.
 
 ## Working Notes For Codex
 
